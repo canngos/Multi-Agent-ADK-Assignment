@@ -20,7 +20,7 @@ from .tools import PAINTER_TOOLS
 
 
 def build_model() -> LiteLlm:
-    """Gemma4 26B on Lehmus AI, via LiteLLM's OpenAI-compatible route."""
+    """Gemma 4 31B on Lehmus AI, via LiteLLM's OpenAI-compatible route."""
     return LiteLlm(
         model=f"openai/{config.MODEL_ID}",
         api_base=config.API_BASE,

@@ -27,7 +27,7 @@ MAX_LLM_CALLS = MAX_ROUNDS * (MAX_TOOL_CALLS_PER_ROUND + 5)
 # Model (Lehmus AI, OpenAI-compatible; values come from .env)
 # `or` (not a getenv default) so that empty lines like "LEHMUS_MODEL_ID=" in .env
 # still fall back to the defaults.
-MODEL_ID = os.getenv("LEHMUS_MODEL_ID") or "wnofibsjlomanbprgbdp"
+MODEL_ID = os.getenv("LEHMUS_MODEL_ID") or "jwwqblcgkizlhxjjbkcp"
 API_BASE = os.getenv("LEHMUS_API_BASE") or "https://api.lehmus-ai.oulu.fi/v1"
 
 # Output

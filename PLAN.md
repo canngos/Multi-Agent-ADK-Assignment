@@ -14,7 +14,7 @@ One **round** = Painter draws, then Critic reviews. The system runs until the Cr
 Hard rules:
 
 - `google-adk==2.14.1`, `litellm==1.109.1`, Python 3.11+.
-- Both agents use the Lehmus model (Gemma4 26B) through ADK's `LiteLlm`. The API only works on the University network or VPN.
+- Both agents use the Lehmus model (Gemma 4 31B; Gemma 4 26B MoE in runs 1–6) through ADK's `LiteLlm`. The API only works on the University network or VPN.
 - Rounds are orchestrated by ADK itself (`LoopAgent` / `Workflow`). No manual `for` loop calling the agents or the runner, no raw API calls, no other agent framework.
 - API key comes from `.env` and is never committed.
 

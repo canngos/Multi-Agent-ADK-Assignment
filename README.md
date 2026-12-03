@@ -1,18 +1,18 @@
 # Painter & Critic: a multi-agent drawing system with Google ADK
 
-Two agents work together to make a drawing. The **Painter** draws on a 200x200 canvas by calling drawing tools. The **Critic** looks at the resulting image and gives feedback. They take turns in rounds until the Critic is satisfied, or 30 rounds have passed. Both agents use the Gemma4 26B model on Lehmus AI through ADK's LiteLLM integration.
+Two agents work together to make a drawing. The **Painter** draws on a 200x200 canvas by calling drawing tools. The **Critic** looks at the resulting image and gives feedback. They take turns in rounds until the Critic is satisfied, or 30 rounds have passed. Both agents use the Gemma 4 31B model on Lehmus AI through ADK's LiteLLM integration. Runs 1–6 below were made with the earlier course model, Gemma 4 26B MoE. The course then switched to Gemma 4 31B, and the submitted run (run 8) uses that model.
 
 <p>
   <img src="results/round_001.png" width="200" alt="Round 1">
   &nbsp;→&nbsp;
-  <img src="results/round_004.png" width="200" alt="Round 4">
+  <img src="results/round_005.png" width="200" alt="Round 5">
 </p>
 
-*Round 1 and round 4 (the final image) of the submitted run.*
+*Round 1 and round 5 (the final image) of the submitted run.*
 
 ![All rounds of the submitted run](results/progression.png)
 
-*All 4 rounds of the submitted run, with the score the Critic gave each one.*
+*All 5 rounds of the submitted run, with the score the Critic gave each one.*
 
 ## Subject prompt
 
@@ -41,7 +41,7 @@ python -c "import google.adk; print(google.adk.__version__)"   # should print 2.
 
 **2. Add the API key**
 
-Copy `.env.example` to `.env` and put the Lehmus API key after `LEHMUS_API_KEY=`. `LEHMUS_API_BASE` and `LEHMUS_MODEL_ID` can stay empty. The code then uses `https://api.lehmus-ai.oulu.fi/v1` and `wnofibsjlomanbprgbdp` by default.
+Copy `.env.example` to `.env` and put the Lehmus API key after `LEHMUS_API_KEY=`. `LEHMUS_API_BASE` and `LEHMUS_MODEL_ID` can stay empty. The code then uses `https://api.lehmus-ai.oulu.fi/v1` and `jwwqblcgkizlhxjjbkcp` (Gemma 4 31B) by default. Your key must have access to this model.
 
 **3. (Optional) Check the connection to the model**
 
@@ -62,7 +62,7 @@ The whole conversation is printed to the console. Each run writes to its own fol
 - `round_001.png`, `round_002.png`, … : the canvas after each round
 - `conversation_log.md` : the full Painter/Critic conversation, with every tool call, each round's image and the Critic's reviews
 
-A run usually takes 1–5 minutes. The model's answers differ from run to run, so every run produces a different drawing and a different number of rounds.
+With Gemma 4 31B a round takes about 1.5 minutes, so a run usually takes 3–10 minutes. The model's answers differ from run to run, so every run produces a different drawing and a different number of rounds.
 
 Options:
 
@@ -100,7 +100,7 @@ The 61 tests cover the canvas, the tools, the callbacks and the log writer. They
 | `painter_critic/config.py` | Subject, canvas size, limits, model settings |
 | `scripts/` | `smoke_test.py` (model check), `make_contact_sheet.py` (overview image) |
 | `tests/` | Unit tests |
-| `results/` | **The submitted run**: `round_001.png` … `round_004.png`, `conversation_log.md`, `progression.png` |
+| `results/` | **The submitted run**: `round_001.png` … `round_005.png`, `conversation_log.md`, `progression.png` |
 
 ## Design
 
@@ -178,13 +178,13 @@ The model is not perfectly reliable, and several problems only showed up in real
 | Painter `before_tool_callback` | at most 40 tool calls and one `fill_background` per round | the Painter once got stuck calling `fill_background` again and again |
 | Painter `after_agent_callback` | saves `round_NNN.png` | one image per round, always |
 | `after_model_callback` (both) | if a tool call arrives as plain text (`<|tool_call>call:draw_polygon {...}<tool_call|>`), turns it back into a real tool call | this happened in the middle of redraws: ADK took the text as the final answer, the turn ended, and the canvas was left almost empty |
-| Critic `after_model_callback` | if the Critic writes "Decision: STOP" but forgets to call `exit_loop`, adds the `exit_loop` call | Gemma often writes STOP without the tool call, so the loop kept going against the Critic's own decision. The decision is still the Critic's. ADK then runs its normal `exit_loop` tool |
+| Critic `after_model_callback` | if the Critic writes "Decision: STOP" but forgets to call `exit_loop`, adds the `exit_loop` call | Gemma 4 26B often wrote STOP without the tool call, so the loop kept going against the Critic's own decision. The decision is still the Critic's. ADK then runs its normal `exit_loop` tool |
 
 Every time one of the two `after_model_callback`s steps in, the log says so in a note, so you can see in `conversation_log.md` exactly when it happened.
 
 ### How I got here
 
-I tested with short runs first, then six full runs. Each run showed a different problem:
+I tested with short runs first, then eight full runs. Runs 1–6 used Gemma 4 26B MoE, runs 7 and 8 used Gemma 4 31B. Each run showed a different problem:
 
 | Run | Rounds | Ended by | Scores | Problem I found → what I changed |
 |---|---|---|---|---|
@@ -193,36 +193,39 @@ I tested with short runs first, then six full runs. Each run showed a different 
 | 3 | 8 | Critic | 6→9 | no new problems |
 | 4 | 10 | Critic (via the STOP callback) | 6→10 | in round 10 the Critic praised "the addition of the third cloud", but the Painter had drawn that ellipse exactly on top of the existing cloud, so nothing changed in the image. The Critic had also received the Painter's summary ("added a third white cloud") and trusted it over the picture → the Painter's summary was removed from the Critic's input |
 | 5 | 4 | Critic | 7→9 | Critic judges from the images only and called `exit_loop` itself. Little visible improvement, and in round 4 the path covered the fence again, which the Critic noticed but accepted |
-| 6 | 4 | Critic | 6→10 | Critic called `exit_loop` itself, clear improvement each round: **this is the submitted run** (`results/`) |
+| 6 | 4 | Critic | 6→10 | Critic called `exit_loop` itself, clear improvement each round. This was the submitted run until the course model changed |
+| 7 (31B) | 3 | Critic | 6→8→9 | same code, new model. Critic called `exit_loop` itself, no tool errors. But the right window ended exactly at the house's right edge and the tree crown covered the roof's right corner, so the house looked cut off on the right. The Critic never mentioned it. It also praised fixing a "gap" between the house and the path that never existed (only the windows changed between rounds 2 and 3) → ran again |
+| 8 (31B) | 5 | Critic | 6→8→7→9→10 | Critic called `exit_loop` itself, no tool errors, no safety callback needed. The tree was moved away from the house, so nothing is cut off: **this is the submitted run** (`results/`) |
 
 ## Observations on the output images
 
-These are about the submitted run (`results/`, 4 rounds, scores 6 → 8 → 9 → 10), plus what I saw in the other runs.
+These are about the submitted run (`results/`, Gemma 4 31B, 5 rounds, scores 6 → 8 → 7 → 9 → 10), compared with the other runs.
 
 **What went well**
 
-- **The drawing clearly improves with the feedback.** In round 1 the path was a thin strip that didn't start at the door, and there were no flowers and no visible chimney. The Critic listed these problems with positions and asked for a redraw. In round 2 the Painter redrew the scene with a wide path leading from the door down to the fence, a grey chimney with a puff of smoke, a picket fence with a rail and evenly spaced posts, a better connected tree trunk and pink flowers in the grass. In round 3 the square red apples became round ones, as the Critic asked. In round 4 the cloud got a fluffier shape.
-- **The Critic finds real problems in the image.** In round 1 it correctly said that the windows were "just white squares" without frames, the chimney and smoke were not visible, the path was "a single vertical strip" and there were no flowers. In round 2 it noticed that the apples were small red squares. All of this matches the images.
-- **The Painter uses "add on top" vs. "redraw" correctly.** Round 2 was a full redraw (`fill_background` and 19 calls) because things had to move. Rounds 3 and 4 only added shapes on top (5 and 4 calls). No tool call failed in the whole run.
-- **The Critic stopped the run itself.** In round 4 it wrote "Decision: STOP" and called `exit_loop` on its own. The STOP safety callback was not needed in this run.
+- **The first drawing is already much better than with the 26B model.** In round 1 every part of the subject is there: a sun with visible rays, two clouds, a house with a door, windows with white frames and light blue glass, a chimney with a puff of smoke, a tree with apples, a path, flowers and a picket fence. With 26B the first drawing usually missed several parts (flowers, chimney, window frames, sun rays).
+- **The drawing improves with the feedback.** The Critic's requests can be followed in the images:
+  - Round 2: the grey smoke puff became white so it stands out from the chimney, the fence got vertical posts, and flowers in pink, yellow and light blue were added.
+  - Round 3: the roof was centred over the house and the fence was moved up so the posts are no longer cut off at the bottom.
+  - Round 4: the path goes through a gap in the fence like a gate, and the tree was moved to the right, so the chimney and smoke are no longer hidden behind the tree crown.
+- **The Critic catches a regression.** In round 2 the Critic asked for the path to go "under or through" the fence. In round 3 the Painter misunderstood and drew the path on top of the fence. The Critic noticed this, lowered the score from 8 to 7, explained what had gone wrong ("the Painter misunderstood the layering request") and asked for a gap in the fence. In round 4 this was fixed. This shows the loop working in both directions: the score goes down when the drawing gets worse.
+- **The Painter uses its tools reliably.** No tool call failed in the whole run, and no safety callback was needed. The Painter added on top when it only had to add things (round 2: 5 calls) and redrew the scene when things had to move (rounds 3–5: 23–24 calls each). The 26B model often made tool-call mistakes or sent tool calls as plain text.
+- **The Critic stopped the run itself.** In round 5 it wrote "Decision: STOP" and called `exit_loop` on its own.
 
 **What went wrong or stayed weak**
 
-- **The Critic sometimes sees what it expects, not what is there.** This was the most interesting weakness across all runs:
-  - *Sun rays (submitted run):* the Painter drew the rays from inside the sun to its edge, so they are hidden under the yellow circle. The Critic still wrote in round 3 that "the sun has distinct yellow rays around it". In round 2 it had correctly said that the sun "just looks like a large yellow circle".
-  - *Window frames (submitted run):* the Painter drew white frame lines around white windows, so nothing changed, but in round 2 the Critic praised "the white window frames".
-  - *Third cloud (run 4):* the Critic praised a cloud that was drawn exactly on top of an existing one. In that run it also got the Painter's text summary, which claimed the cloud was added. After I removed the summary from the Critic's input (runs 5–6), such mistakes became less frequent, but as the two examples above show, they did not go away completely. This seems to be a limit of the model's vision: it notices large shapes and missing objects reliably, but not thin details on top of shapes of the same color.
-- **Only one cloud.** The subject asks for two clouds. The Painter drew only one in every round, and in round 4 the Critic's "second organic cloud" was placed right next to the first, so they merged into one bigger cloud that touches the tree crown. The Critic never noticed.
-- **Leftovers stay visible.** The new round apples were drawn next to the old square apples instead of on top of them, so a few small red squares remain in the crown. The pink flowers are all one color, while the subject asks for "colorful" flowers.
-- **The Critic is generous at the end.** It gave 10/10 and stopped in round 4 although the problems above were still visible. It stops as soon as every part of the subject is roughly there.
-- **The style stays simple and flat.** Everything is built from basic shapes with no shading or perspective. With these tools and this model, the drawings look like a neat children's illustration.
-- **Results vary a lot between runs.** The model's answers differ every time: the other runs took 4 to 30 rounds. In run 5 the last change made the drawing slightly worse (the path covered the fence again) and the Critic stopped anyway. In the earlier runs, before the fixes described above, whole rounds could be ruined, with an almost empty canvas (run 1) or an unfinished fence round after round (run 2).
-- **The model makes small tool-call mistakes.** For example, it sometimes gives `draw_lines` [x, y] pairs instead of [x1, y1, x2, y2]. The tool returns an error, and the Painter fixes it on the next call. This didn't happen in the submitted run, but it did in the others.
+- **The Critic praised a fix that didn't happen.** In round 4 the Critic correctly found a light blue "flower" dot on the tree trunk (it was added as a flower in round 2 and ended up on the trunk when the tree was moved). It asked for a redraw without it. In round 5 the Painter redrew the whole scene, but with the same dot, so `round_004.png` and `round_005.png` are identical, pixel for pixel. The Critic still wrote that the Painter "successfully redrew the scene and removed the stray pixels from the tree trunk", gave 10/10 and stopped. The dot is still there.
+- **This is the Critic's most consistent weakness across all runs.** It notices big shapes and layering problems reliably (the fence, the path, the tree covering the chimney), but sometimes believes that a small problem it asked to fix has been fixed. In run 7 it praised fixing a gap that had never existed. With 26B it praised a "third cloud" (run 4) and sun rays that were hidden inside the sun (run 6).
+- **The Critic is generous at the end.** Besides the dot on the trunk, the windows have no panes, the apples are still three small red squares, and the scene is flat. Still it gave 10/10 ("Nothing. The image perfectly matches the subject description").
+- **Run 7 shows a layout problem the Critic missed.** There the right window ended exactly at the house's right edge, and the tree crown covered the roof's right corner, so the house looked cut off. The Critic never mentioned it in three rounds. In the submitted run the Critic did ask for the tree to be moved, but because the tree covered the chimney and smoke, not because of the house.
+- **The style stays simple and flat.** Everything is built from basic shapes, with no shading or perspective (except the path). The drawing looks like a neat children's illustration.
+- **The 31B model is slower.** A round took 40–100 seconds, compared to 5–30 seconds with 26B, because the larger model is slower and most rounds were full redraws.
+- **Results vary between runs.** The answers differ every time: the two 31B runs took 3 and 5 rounds, the 26B runs 4 to 30 rounds. Before the fixes described above, whole rounds with 26B could be ruined, with an almost empty canvas (run 1) or an unfinished fence round after round (run 2).
 
 ## Deliverables
 
 - Source code: this repository (`main.py`, `painter_critic/`, `scripts/`, `tests/`), with pinned versions in `requirements.txt` (`google-adk==2.14.1`, `litellm==1.109.1`)
-- Images from all rounds of the submitted run: `results/round_001.png` … `results/round_004.png`
+- Images from all rounds of the submitted run: `results/round_001.png` … `results/round_005.png`
 - Full conversation log of the submitted run: `results/conversation_log.md`
 - Overview of all rounds: `results/progression.png`
 
